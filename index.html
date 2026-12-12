@@ -3964,18 +3964,51 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
 
 <script>
 (function() {
-    const lightbox = document.getElementById('photoLightbox');
-    const lightboxImg = document.getElementById('lightboxImg');
-    const counterEl = document.getElementById('lightboxCounter');
-    const closeBtn = document.getElementById('lightboxClose');
-    const prevBtn = document.getElementById('lightboxPrev');
-    const nextBtn = document.getElementById('lightboxNext');
+    function ensureLightboxElements() {
+        let lightbox = document.getElementById('photoLightbox');
+        if (!lightbox) {
+            const style = document.createElement('style');
+            style.textContent = `
+                #photoLightbox { position: fixed; inset: 0; z-index: 99999; background: rgba(10,12,16,0.95); display: none; align-items: center; justify-content: center; padding: 1rem; }
+                #photoLightbox.is-open { display: flex; }
+                #lightboxStage { position: relative; max-width: 920px; max-height: 90vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; }
+                #lightboxImg { max-width: 100%; max-height: 78vh; width: auto; height: auto; object-fit: contain; border-radius: 1rem; }
+                .lightbox-btn { position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 9999px; border: 1px solid rgba(255,255,255,0.3); background: rgba(25,29,38,0.9); color: #fff; font-size: 1.5rem; cursor: pointer; z-index: 100000; }
+                #lightboxPrev { left: 12px; }
+                #lightboxNext { right: 12px; }
+                #lightboxClose { position: fixed; top: 16px; right: 16px; width: 44px; height: 44px; border-radius: 9999px; border: 1px solid rgba(255,255,255,0.3); background: rgba(25,29,38,0.95); color: #fff; font-size: 1.5rem; cursor: pointer; z-index: 100000; }
+                #lightboxCounter { color: #e5e7eb; font-size: 0.85rem; }
+            `;
+            document.head.appendChild(style);
 
-    if (!lightbox || !lightboxImg || !counterEl || !closeBtn || !prevBtn || !nextBtn) return;
+            lightbox = document.createElement('div');
+            lightbox.id = 'photoLightbox';
+            lightbox.innerHTML = `
+                <button type="button" id="lightboxClose" aria-label="Cerrar">×</button>
+                <button type="button" id="lightboxPrev" class="lightbox-btn" aria-label="Anterior">‹</button>
+                <div id="lightboxStage">
+                    <img id="lightboxImg" src="" alt="Foto ampliada">
+                    <div id="lightboxCounter"></div>
+                </div>
+                <button type="button" id="lightboxNext" class="lightbox-btn" aria-label="Siguiente">›</button>
+            `;
+            document.body.appendChild(lightbox);
+        }
+
+        return {
+            lightbox,
+            lightboxImg: document.getElementById('lightboxImg'),
+            counterEl: document.getElementById('lightboxCounter'),
+            closeBtn: document.getElementById('lightboxClose'),
+            prevBtn: document.getElementById('lightboxPrev'),
+            nextBtn: document.getElementById('lightboxNext')
+        };
+    }
 
     let galleryImages = [];
     let currentIndex = 0;
     let touchStartX = 0;
+    let ui = null;
 
     function isExcludedImage(img) {
         if (!img) return true;
@@ -3985,9 +4018,7 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
     }
 
     function isMapImage(img) {
-        if (img.closest('[id*="map"], [class*="map"], [id*="mapa"], [class*="mapa"], [data-map]')) {
-            return true;
-        }
+        if (img.closest('[id*="map"], [class*="map"], [id*="mapa"], [class*="mapa"], [data-map]')) return true;
         const hint = `${img.id || ''} ${img.className || ''} ${img.alt || ''} ${img.src || ''}`.toLowerCase();
         return /\b(map|mapa|pin|marker|leaflet|mapbox)\b/.test(hint);
     }
@@ -4020,84 +4051,75 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
             if (isHiddenByParent(img)) return false;
             return true;
         });
-
         return list.length > 0 ? list : [clickedImg];
     }
 
-    function handleImageTrigger(img, e) {
-        if (isExcludedImage(img) || isMapImage(img)) return;
-        if (e) {
-            e.preventDefault();
-            e.stopPropagation();
-        }
-        galleryImages = collectCityImages(img);
-        const idx = galleryImages.indexOf(img);
-        openLightbox(idx >= 0 ? idx : 0);
-    }
-
-    // Delegación directa en document para que funcione en celular incluso con re-renderizados
-    document.addEventListener('click', (e) => {
-        if (lightbox.classList.contains('is-open')) return;
-        const img = e.target.closest ? e.target.closest('img') : null;
-        if (!img) return;
-        if (isExcludedImage(img) || isMapImage(img)) return;
-        handleImageTrigger(img, e);
-    }, true);
-
     function openLightbox(index) {
+        ui = ui || ensureLightboxElements();
         if (!galleryImages.length) return;
         currentIndex = (index + galleryImages.length) % galleryImages.length;
         const targetImg = galleryImages[currentIndex];
-        lightboxImg.src = targetImg.currentSrc || targetImg.getAttribute('src') || targetImg.src;
-        lightboxImg.alt = targetImg.alt || 'Recuerdo';
-        counterEl.textContent = `${currentIndex + 1} / ${galleryImages.length}`;
-        lightbox.classList.add('is-open');
+        ui.lightboxImg.src = targetImg.currentSrc || targetImg.getAttribute('src') || targetImg.src;
+        ui.lightboxImg.alt = targetImg.alt || 'Recuerdo';
+        ui.counterEl.textContent = `${currentIndex + 1} / ${galleryImages.length}`;
+        ui.lightbox.classList.add('is-open');
         document.body.style.overflow = 'hidden';
     }
 
     function closeLightbox() {
-        lightbox.classList.remove('is-open');
+        if (!ui) return;
+        ui.lightbox.classList.remove('is-open');
         document.body.style.overflow = '';
     }
 
-    function showNext() {
-        openLightbox(currentIndex + 1);
+    function bindControls() {
+        ui = ensureLightboxElements();
+        if (ui.lightbox.dataset.bound === '1') return;
+        ui.lightbox.dataset.bound = '1';
+
+        ui.closeBtn.addEventListener('click', closeLightbox);
+        ui.nextBtn.addEventListener('click', (e) => { e.stopPropagation(); openLightbox(currentIndex + 1); });
+        ui.prevBtn.addEventListener('click', (e) => { e.stopPropagation(); openLightbox(currentIndex - 1); });
+
+        ui.lightbox.addEventListener('click', (e) => {
+            if (e.target === ui.lightbox || e.target === document.getElementById('lightboxStage')) {
+                closeLightbox();
+            }
+        });
+
+        ui.lightbox.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+
+        ui.lightbox.addEventListener('touchend', (e) => {
+            if (!touchStartX || e.changedTouches.length === 0) return;
+            const diffX = e.changedTouches[0].clientX - touchStartX;
+            touchStartX = 0;
+            if (Math.abs(diffX) > 45) {
+                if (diffX < 0) openLightbox(currentIndex + 1);
+                else openLightbox(currentIndex - 1);
+            }
+        }, { passive: true });
     }
 
-    function showPrev() {
-        openLightbox(currentIndex - 1);
-    }
-
-    closeBtn.addEventListener('click', closeLightbox);
-    nextBtn.addEventListener('click', (e) => { e.stopPropagation(); showNext(); });
-    prevBtn.addEventListener('click', (e) => { e.stopPropagation(); showPrev(); });
-
-    lightbox.addEventListener('click', (e) => {
-        if (e.target === lightbox || e.target === document.getElementById('lightboxStage')) {
-            closeLightbox();
-        }
-    });
+    document.addEventListener('click', (e) => {
+        bindControls();
+        if (ui.lightbox.classList.contains('is-open')) return;
+        const img = e.target.closest ? e.target.closest('img') : null;
+        if (!img || isExcludedImage(img) || isMapImage(img)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        galleryImages = collectCityImages(img);
+        const idx = galleryImages.indexOf(img);
+        openLightbox(idx >= 0 ? idx : 0);
+    }, true);
 
     document.addEventListener('keydown', (e) => {
-        if (!lightbox.classList.contains('is-open')) return;
+        if (!ui || !ui.lightbox.classList.contains('is-open')) return;
         if (e.key === 'Escape') closeLightbox();
-        if (e.key === 'ArrowRight') showNext();
-        if (e.key === 'ArrowLeft') showPrev();
+        if (e.key === 'ArrowRight') openLightbox(currentIndex + 1);
+        if (e.key === 'ArrowLeft') openLightbox(currentIndex - 1);
     });
-
-    lightbox.addEventListener('touchstart', (e) => {
-        if (e.touches.length === 1) touchStartX = e.touches[0].clientX;
-    }, { passive: true });
-
-    lightbox.addEventListener('touchend', (e) => {
-        if (!touchStartX || e.changedTouches.length === 0) return;
-        const diffX = e.changedTouches[0].clientX - touchStartX;
-        touchStartX = 0;
-        if (Math.abs(diffX) > 45) {
-            if (diffX < 0) showNext();
-            else showPrev();
-        }
-    }, { passive: true });
 })();
 </script>
 		
