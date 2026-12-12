@@ -3975,25 +3975,76 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
     let currentIndex = 0;
     let touchStartX = 0;
 
-    function collectGalleryImages() {
-        // Excluye la postal navideña interactiva y el visor mismo para no interferir con sus clics
+    function isElementVisible(el) {
+        if (!el) return false;
+        if (el.closest('.hidden')) return false;
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) {
+            return false;
+        }
+        return el.offsetParent !== null || style.position === 'fixed';
+    }
+
+    function getCityContainer(img) {
+        // Busca el contenedor más cercano que represente la ciudad o álbum activo
+        return (
+            img.closest('[data-city], [data-ciudad], .city-panel, .ciudad-panel, .city-section, .album-city, .city-card') ||
+            img.closest('#album, .album-grid, [id*="album"], [class*="album"]') ||
+            img.closest('section, article') ||
+            document.body
+        );
+    }
+
+    function collectCityImages(clickedImg) {
+        const container = getCityContainer(clickedImg);
+        const candidates = Array.from(container.querySelectorAll('img')).filter(img => {
+            if (img.id === 'lightboxImg' || img.id === 'navidadBaseImg') return false;
+            if (img.closest('#christmasInteractiveScene')) return false;
+            if (!isElementVisible(img)) return false;
+            return true;
+        });
+
+        // Si el contenedor es muy amplio (como section o body), acota a ancestros intermedios visibles que contengan a clickedImg
+        let scope = container;
+        while (scope && scope !== document.body && scope.parentElement && scope.parentElement !== document.body) {
+            const parent = scope.parentElement;
+            const imgsInParent = Array.from(parent.querySelectorAll('img')).filter(i =>
+                i.id !== 'lightboxImg' && i.id !== 'navidadBaseImg' && !i.closest('#christmasInteractiveScene') && isElementVisible(i)
+            );
+            // Si el padre ya tiene imágenes de otras ciudades o reproductores, nos quedamos con scope
+            const hasOtherBlocks = Array.from(parent.children).some(child =>
+                child !== scope && !child.contains(clickedImg) && child.querySelector('img')
+            );
+            if (hasOtherBlocks && candidates.length > 0) break;
+            scope = parent;
+        }
+
+        const scopedList = Array.from(scope.querySelectorAll('img')).filter(img => {
+            if (img.id === 'lightboxImg' || img.id !== 'navidadBaseImg' && img.closest('#christmasInteractiveScene')) return false;
+            if (img.id === 'lightboxImg' || img.id === 'navidadBaseImg') return false;
+            if (!isElementVisible(img)) return false;
+            return true;
+        });
+
+        return scopedList.length > 0 ? scopedList : candidates;
+    }
+
+    function bindAllImages() {
         const allImgs = Array.from(document.querySelectorAll('img')).filter(img => {
             if (img.id === 'lightboxImg' || img.id === 'navidadBaseImg') return false;
             if (img.closest('#christmasInteractiveScene')) return false;
             return true;
         });
 
-        galleryImages = allImgs;
-        galleryImages.forEach((img, idx) => {
+        allImgs.forEach(img => {
             if (img.dataset.lightboxBound === '1') return;
             img.dataset.lightboxBound = '1';
             img.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                // Refresca la lista por si se cambió de pestaña o ciudad
-                collectGalleryImages();
-                const freshIndex = galleryImages.indexOf(img);
-                openLightbox(freshIndex >= 0 ? freshIndex : idx);
+                galleryImages = collectCityImages(img);
+                const idx = galleryImages.indexOf(img);
+                openLightbox(idx >= 0 ? idx : 0);
             });
         });
     }
@@ -4026,14 +4077,12 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
     nextBtn.addEventListener('click', (e) => { e.stopPropagation(); showNext(); });
     prevBtn.addEventListener('click', (e) => { e.stopPropagation(); showPrev(); });
 
-    // Cerrar al tocar el fondo oscuro fuera de la foto
     lightbox.addEventListener('click', (e) => {
         if (e.target === lightbox || e.target === document.getElementById('lightboxStage')) {
             closeLightbox();
         }
     });
 
-    // Teclado (Esc, flechas izquierda/derecha)
     document.addEventListener('keydown', (e) => {
         if (!lightbox.classList.contains('is-open')) return;
         if (e.key === 'Escape') closeLightbox();
@@ -4041,7 +4090,6 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         if (e.key === 'ArrowLeft') showPrev();
     });
 
-    // Deslizar con el dedo en celular
     lightbox.addEventListener('touchstart', (e) => {
         if (e.touches.length === 1) touchStartX = e.touches[0].clientX;
     }, { passive: true });
@@ -4056,20 +4104,19 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         }
     }, { passive: true });
 
-    // Observa cambios en el DOM por si al cambiar de ciudad o pestaña se cargan nuevas fotos
-    const observer = new MutationObserver(() => collectGalleryImages());
+    const observer = new MutationObserver(() => bindAllImages());
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
-            collectGalleryImages();
+            bindAllImages();
             observer.observe(document.body, { childList: true, subtree: true });
         });
     } else {
-        collectGalleryImages();
+        bindAllImages();
         observer.observe(document.body, { childList: true, subtree: true });
     }
 })();
 </script>
-
+		
 </body>
 </html>
