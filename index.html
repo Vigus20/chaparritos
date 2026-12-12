@@ -3977,16 +3977,6 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
     let currentIndex = 0;
     let touchStartX = 0;
 
-    function isElementVisible(el) {
-        if (!el) return false;
-        if (el.closest('.hidden')) return false;
-        const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) {
-            return false;
-        }
-        return el.offsetParent !== null || style.position === 'fixed';
-    }
-
     function isExcludedImage(img) {
         if (!img) return true;
         if (img.id === 'lightboxImg' || img.id === 'navidadBaseImg') return true;
@@ -4000,6 +3990,17 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         }
         const hint = `${img.id || ''} ${img.className || ''} ${img.alt || ''} ${img.src || ''}`.toLowerCase();
         return /\b(map|mapa|pin|marker|leaflet|mapbox)\b/.test(hint);
+    }
+
+    function isHiddenByParent(img) {
+        let el = img;
+        while (el && el !== document.body) {
+            if (el.classList && el.classList.contains('hidden')) return true;
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') return true;
+            el = el.parentElement;
+        }
+        return false;
     }
 
     function getCityContainer(img) {
@@ -4016,35 +4017,38 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         const list = Array.from(container.querySelectorAll('img')).filter(img => {
             if (isExcludedImage(img)) return false;
             if (isMapImage(img)) return false;
-            if (!isElementVisible(img)) return false;
+            if (isHiddenByParent(img)) return false;
             return true;
         });
 
         return list.length > 0 ? list : [clickedImg];
     }
 
-    function bindAllImages() {
-        const allImgs = Array.from(document.querySelectorAll('img')).filter(img => !isExcludedImage(img));
-
-        allImgs.forEach(img => {
-            if (img.dataset.lightboxBound === '1') return;
-            img.dataset.lightboxBound = '1';
-            img.addEventListener('click', (e) => {
-                if (isMapImage(img)) return;
-                e.preventDefault();
-                e.stopPropagation();
-                galleryImages = collectCityImages(img);
-                const idx = galleryImages.indexOf(img);
-                openLightbox(idx >= 0 ? idx : 0);
-            });
-        });
+    function handleImageTrigger(img, e) {
+        if (isExcludedImage(img) || isMapImage(img)) return;
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        galleryImages = collectCityImages(img);
+        const idx = galleryImages.indexOf(img);
+        openLightbox(idx >= 0 ? idx : 0);
     }
+
+    // Delegación directa en document para que funcione en celular incluso con re-renderizados
+    document.addEventListener('click', (e) => {
+        if (lightbox.classList.contains('is-open')) return;
+        const img = e.target.closest ? e.target.closest('img') : null;
+        if (!img) return;
+        if (isExcludedImage(img) || isMapImage(img)) return;
+        handleImageTrigger(img, e);
+    }, true);
 
     function openLightbox(index) {
         if (!galleryImages.length) return;
         currentIndex = (index + galleryImages.length) % galleryImages.length;
         const targetImg = galleryImages[currentIndex];
-        lightboxImg.src = targetImg.currentSrc || targetImg.src;
+        lightboxImg.src = targetImg.currentSrc || targetImg.getAttribute('src') || targetImg.src;
         lightboxImg.alt = targetImg.alt || 'Recuerdo';
         counterEl.textContent = `${currentIndex + 1} / ${galleryImages.length}`;
         lightbox.classList.add('is-open');
@@ -4094,18 +4098,6 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
             else showPrev();
         }
     }, { passive: true });
-
-    const observer = new MutationObserver(() => bindAllImages());
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
-            bindAllImages();
-            observer.observe(document.body, { childList: true, subtree: true });
-        });
-    } else {
-        bindAllImages();
-        observer.observe(document.body, { childList: true, subtree: true });
-    }
 })();
 </script>
 		
