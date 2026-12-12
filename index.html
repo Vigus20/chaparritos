@@ -3852,14 +3852,20 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
      VISOR DE FOTOS (LIGHTBOX) + CORRECCIÓN DE PROPORCIÓN EN MÓVIL
 ================================================================== -->
 <style>
-    /* Evita que las fotos del álbum se aplasten o corten cabezas en celular */
+    /* Evita que las fotos de la ciudad se aplasten o amontonen en celular */
+    #placePhotosGrid {
+        max-height: none !important;
+        overflow-y: visible !important;
+    }
+
+    #placePhotosGrid img,
     #album img,
     .album-grid img,
     [id*="album"] img {
-        width: 100%;
-        aspect-ratio: 4 / 5;
-        object-fit: cover;
-        object-position: top center;
+        width: 100% !important;
+        height: auto !important;
+        aspect-ratio: auto !important;
+        object-fit: contain !important;
         border-radius: 0.75rem;
         cursor: zoom-in;
         display: block;
@@ -3868,8 +3874,8 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
     #photoLightbox {
         position: fixed;
         inset: 0;
-        z-index: 9999;
-        background: rgba(10, 12, 16, 0.94);
+        z-index: 99999;
+        background: rgba(10, 12, 16, 0.95);
         backdrop-filter: blur(6px);
         display: none;
         align-items: center;
@@ -3900,7 +3906,7 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         height: auto;
         object-fit: contain;
         border-radius: 1rem;
-        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
         user-select: none;
     }
 
@@ -3911,8 +3917,8 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         width: 44px;
         height: 44px;
         border-radius: 9999px;
-        border: 1px solid rgba(255, 255, 255, 0.25);
-        background: rgba(25, 29, 38, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: rgba(25, 29, 38, 0.9);
         color: #fff;
         font-size: 1.5rem;
         line-height: 1;
@@ -3920,7 +3926,7 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        z-index: 10001;
+        z-index: 100000;
     }
 
     #lightboxPrev { left: 12px; }
@@ -3933,8 +3939,8 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         width: 44px;
         height: 44px;
         border-radius: 9999px;
-        border: 1px solid rgba(255, 255, 255, 0.25);
-        background: rgba(25, 29, 38, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: rgba(25, 29, 38, 0.95);
         color: #fff;
         font-size: 1.5rem;
         line-height: 1;
@@ -3942,7 +3948,7 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        z-index: 10001;
+        z-index: 100000;
     }
 
     #lightboxCounter {
@@ -3964,51 +3970,18 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
 
 <script>
 (function() {
-    function ensureLightboxElements() {
-        let lightbox = document.getElementById('photoLightbox');
-        if (!lightbox) {
-            const style = document.createElement('style');
-            style.textContent = `
-                #photoLightbox { position: fixed; inset: 0; z-index: 99999; background: rgba(10,12,16,0.95); display: none; align-items: center; justify-content: center; padding: 1rem; }
-                #photoLightbox.is-open { display: flex; }
-                #lightboxStage { position: relative; max-width: 920px; max-height: 90vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; }
-                #lightboxImg { max-width: 100%; max-height: 78vh; width: auto; height: auto; object-fit: contain; border-radius: 1rem; }
-                .lightbox-btn { position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 9999px; border: 1px solid rgba(255,255,255,0.3); background: rgba(25,29,38,0.9); color: #fff; font-size: 1.5rem; cursor: pointer; z-index: 100000; }
-                #lightboxPrev { left: 12px; }
-                #lightboxNext { right: 12px; }
-                #lightboxClose { position: fixed; top: 16px; right: 16px; width: 44px; height: 44px; border-radius: 9999px; border: 1px solid rgba(255,255,255,0.3); background: rgba(25,29,38,0.95); color: #fff; font-size: 1.5rem; cursor: pointer; z-index: 100000; }
-                #lightboxCounter { color: #e5e7eb; font-size: 0.85rem; }
-            `;
-            document.head.appendChild(style);
+    const lightbox = document.getElementById('photoLightbox');
+    const lightboxImg = document.getElementById('lightboxImg');
+    const counterEl = document.getElementById('lightboxCounter');
+    const closeBtn = document.getElementById('lightboxClose');
+    const prevBtn = document.getElementById('lightboxPrev');
+    const nextBtn = document.getElementById('lightboxNext');
 
-            lightbox = document.createElement('div');
-            lightbox.id = 'photoLightbox';
-            lightbox.innerHTML = `
-                <button type="button" id="lightboxClose" aria-label="Cerrar">×</button>
-                <button type="button" id="lightboxPrev" class="lightbox-btn" aria-label="Anterior">‹</button>
-                <div id="lightboxStage">
-                    <img id="lightboxImg" src="" alt="Foto ampliada">
-                    <div id="lightboxCounter"></div>
-                </div>
-                <button type="button" id="lightboxNext" class="lightbox-btn" aria-label="Siguiente">›</button>
-            `;
-            document.body.appendChild(lightbox);
-        }
-
-        return {
-            lightbox,
-            lightboxImg: document.getElementById('lightboxImg'),
-            counterEl: document.getElementById('lightboxCounter'),
-            closeBtn: document.getElementById('lightboxClose'),
-            prevBtn: document.getElementById('lightboxPrev'),
-            nextBtn: document.getElementById('lightboxNext')
-        };
-    }
+    if (!lightbox || !lightboxImg || !counterEl || !closeBtn || !prevBtn || !nextBtn) return;
 
     let galleryImages = [];
     let currentIndex = 0;
     let touchStartX = 0;
-    let ui = null;
 
     function isExcludedImage(img) {
         if (!img) return true;
@@ -4018,95 +3991,64 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
     }
 
     function isMapImage(img) {
-        if (img.closest('[id*="map"], [class*="map"], [id*="mapa"], [class*="mapa"], [data-map]')) return true;
+        if (img.closest('#mapaCanvas') || img.closest('[id*="map"], [class*="map"], [id*="mapa"], [class*="mapa"], [data-map]')) {
+            return true;
+        }
         const hint = `${img.id || ''} ${img.className || ''} ${img.alt || ''} ${img.src || ''}`.toLowerCase();
         return /\b(map|mapa|pin|marker|leaflet|mapbox)\b/.test(hint);
     }
 
-    function isHiddenByParent(img) {
-        let el = img;
-        while (el && el !== document.body) {
-            if (el.classList && el.classList.contains('hidden')) return true;
-            const style = window.getComputedStyle(el);
-            if (style.display === 'none' || style.visibility === 'hidden') return true;
-            el = el.parentElement;
-        }
-        return false;
-    }
-
-    function getCityContainer(img) {
-        return (
-            img.closest('[data-city], [data-ciudad], .city-panel, .ciudad-panel, .city-gallery, .ciudad-galeria, .album-fotos, .album-grid') ||
-            img.closest('#album, [id*="album"], [class*="album"]') ||
-            img.closest('section, article') ||
-            document.body
-        );
-    }
-
     function collectCityImages(clickedImg) {
-        const container = getCityContainer(clickedImg);
-        const list = Array.from(container.querySelectorAll('img')).filter(img => {
-            if (isExcludedImage(img)) return false;
-            if (isMapImage(img)) return false;
-            if (isHiddenByParent(img)) return false;
-            return true;
-        });
-        return list.length > 0 ? list : [clickedImg];
+        // Prioriza estrictamente el contenedor de fotos de la ciudad activa (#placePhotosGrid)
+        const cityGrid = clickedImg.closest('#placePhotosGrid') ||
+                         clickedImg.closest('[data-city], [data-ciudad], .city-panel, .ciudad-panel, .city-gallery, .ciudad-galeria, .album-fotos, .album-grid');
+
+        if (cityGrid) {
+            const cityImgs = Array.from(cityGrid.querySelectorAll('img')).filter(img =>
+                !isExcludedImage(img) && !isMapImage(img)
+            );
+            if (cityImgs.length > 0) return cityImgs;
+        }
+
+        // Respaldo para otras galerías fuera del mapa
+        const fallbackContainer = clickedImg.closest('#album, [id*="album"], [class*="album"]') || document.body;
+        const fallbackImgs = Array.from(fallbackContainer.querySelectorAll('img')).filter(img =>
+            !isExcludedImage(img) && !isMapImage(img)
+        );
+
+        return fallbackImgs.length > 0 ? fallbackImgs : [clickedImg];
     }
 
     function openLightbox(index) {
-        ui = ui || ensureLightboxElements();
         if (!galleryImages.length) return;
         currentIndex = (index + galleryImages.length) % galleryImages.length;
         const targetImg = galleryImages[currentIndex];
-        ui.lightboxImg.src = targetImg.currentSrc || targetImg.getAttribute('src') || targetImg.src;
-        ui.lightboxImg.alt = targetImg.alt || 'Recuerdo';
-        ui.counterEl.textContent = `${currentIndex + 1} / ${galleryImages.length}`;
-        ui.lightbox.classList.add('is-open');
+        lightboxImg.src = targetImg.currentSrc || targetImg.getAttribute('src') || targetImg.src;
+        lightboxImg.alt = targetImg.alt || 'Recuerdo';
+        counterEl.textContent = `${currentIndex + 1} / ${galleryImages.length}`;
+        lightbox.classList.add('is-open');
         document.body.style.overflow = 'hidden';
     }
 
     function closeLightbox() {
-        if (!ui) return;
-        ui.lightbox.classList.remove('is-open');
+        lightbox.classList.remove('is-open');
         document.body.style.overflow = '';
     }
 
-    function bindControls() {
-        ui = ensureLightboxElements();
-        if (ui.lightbox.dataset.bound === '1') return;
-        ui.lightbox.dataset.bound = '1';
+    function showNext() {
+        openLightbox(currentIndex + 1);
+    }
 
-        ui.closeBtn.addEventListener('click', closeLightbox);
-        ui.nextBtn.addEventListener('click', (e) => { e.stopPropagation(); openLightbox(currentIndex + 1); });
-        ui.prevBtn.addEventListener('click', (e) => { e.stopPropagation(); openLightbox(currentIndex - 1); });
-
-        ui.lightbox.addEventListener('click', (e) => {
-            if (e.target === ui.lightbox || e.target === document.getElementById('lightboxStage')) {
-                closeLightbox();
-            }
-        });
-
-        ui.lightbox.addEventListener('touchstart', (e) => {
-            if (e.touches.length === 1) touchStartX = e.touches[0].clientX;
-        }, { passive: true });
-
-        ui.lightbox.addEventListener('touchend', (e) => {
-            if (!touchStartX || e.changedTouches.length === 0) return;
-            const diffX = e.changedTouches[0].clientX - touchStartX;
-            touchStartX = 0;
-            if (Math.abs(diffX) > 45) {
-                if (diffX < 0) openLightbox(currentIndex + 1);
-                else openLightbox(currentIndex - 1);
-            }
-        }, { passive: true });
+    function showPrev() {
+        openLightbox(currentIndex - 1);
     }
 
     document.addEventListener('click', (e) => {
-        bindControls();
-        if (ui.lightbox.classList.contains('is-open')) return;
+        if (lightbox.classList.contains('is-open')) return;
         const img = e.target.closest ? e.target.closest('img') : null;
-        if (!img || isExcludedImage(img) || isMapImage(img)) return;
+        if (!img) return;
+        if (isExcludedImage(img) || isMapImage(img)) return;
+
         e.preventDefault();
         e.stopPropagation();
         galleryImages = collectCityImages(img);
@@ -4114,12 +4056,36 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         openLightbox(idx >= 0 ? idx : 0);
     }, true);
 
-    document.addEventListener('keydown', (e) => {
-        if (!ui || !ui.lightbox.classList.contains('is-open')) return;
-        if (e.key === 'Escape') closeLightbox();
-        if (e.key === 'ArrowRight') openLightbox(currentIndex + 1);
-        if (e.key === 'ArrowLeft') openLightbox(currentIndex - 1);
+    closeBtn.addEventListener('click', closeLightbox);
+    nextBtn.addEventListener('click', (e) => { e.stopPropagation(); showNext(); });
+    prevBtn.addEventListener('click', (e) => { e.stopPropagation(); showPrev(); });
+
+    lightbox.addEventListener('click', (e) => {
+        if (e.target === lightbox || e.target === document.getElementById('lightboxStage')) {
+            closeLightbox();
+        }
     });
+
+    document.addEventListener('keydown', (e) => {
+        if (!lightbox.classList.contains('is-open')) return;
+        if (e.key === 'Escape') closeLightbox();
+        if (e.key === 'ArrowRight') showNext();
+        if (e.key === 'ArrowLeft') showPrev();
+    });
+
+    lightbox.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+
+    lightbox.addEventListener('touchend', (e) => {
+        if (!touchStartX || e.changedTouches.length === 0) return;
+        const diffX = e.changedTouches[0].clientX - touchStartX;
+        touchStartX = 0;
+        if (Math.abs(diffX) > 45) {
+            if (diffX < 0) showNext();
+            else showPrev();
+        }
+    }, { passive: true });
 })();
 </script>
 		
