@@ -3971,6 +3971,8 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
     const prevBtn = document.getElementById('lightboxPrev');
     const nextBtn = document.getElementById('lightboxNext');
 
+    if (!lightbox || !lightboxImg || !counterEl || !closeBtn || !prevBtn || !nextBtn) return;
+
     let galleryImages = [];
     let currentIndex = 0;
     let touchStartX = 0;
@@ -3985,11 +3987,25 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
         return el.offsetParent !== null || style.position === 'fixed';
     }
 
+    function isExcludedImage(img) {
+        if (!img) return true;
+        if (img.id === 'lightboxImg' || img.id === 'navidadBaseImg') return true;
+        if (img.closest('#photoLightbox') || img.closest('#christmasInteractiveScene')) return true;
+        return false;
+    }
+
+    function isMapImage(img) {
+        if (img.closest('[id*="map"], [class*="map"], [id*="mapa"], [class*="mapa"], [data-map]')) {
+            return true;
+        }
+        const hint = `${img.id || ''} ${img.className || ''} ${img.alt || ''} ${img.src || ''}`.toLowerCase();
+        return /\b(map|mapa|pin|marker|leaflet|mapbox)\b/.test(hint);
+    }
+
     function getCityContainer(img) {
-        // Busca el contenedor más cercano que represente la ciudad o álbum activo
         return (
-            img.closest('[data-city], [data-ciudad], .city-panel, .ciudad-panel, .city-section, .album-city, .city-card') ||
-            img.closest('#album, .album-grid, [id*="album"], [class*="album"]') ||
+            img.closest('[data-city], [data-ciudad], .city-panel, .ciudad-panel, .city-gallery, .ciudad-galeria, .album-fotos, .album-grid') ||
+            img.closest('#album, [id*="album"], [class*="album"]') ||
             img.closest('section, article') ||
             document.body
         );
@@ -3997,49 +4013,24 @@ Mi paz, mi nuevo refugió, mi nombre favorito.`
 
     function collectCityImages(clickedImg) {
         const container = getCityContainer(clickedImg);
-        const candidates = Array.from(container.querySelectorAll('img')).filter(img => {
-            if (img.id === 'lightboxImg' || img.id === 'navidadBaseImg') return false;
-            if (img.closest('#christmasInteractiveScene')) return false;
+        const list = Array.from(container.querySelectorAll('img')).filter(img => {
+            if (isExcludedImage(img)) return false;
+            if (isMapImage(img)) return false;
             if (!isElementVisible(img)) return false;
             return true;
         });
 
-        // Si el contenedor es muy amplio (como section o body), acota a ancestros intermedios visibles que contengan a clickedImg
-        let scope = container;
-        while (scope && scope !== document.body && scope.parentElement && scope.parentElement !== document.body) {
-            const parent = scope.parentElement;
-            const imgsInParent = Array.from(parent.querySelectorAll('img')).filter(i =>
-                i.id !== 'lightboxImg' && i.id !== 'navidadBaseImg' && !i.closest('#christmasInteractiveScene') && isElementVisible(i)
-            );
-            // Si el padre ya tiene imágenes de otras ciudades o reproductores, nos quedamos con scope
-            const hasOtherBlocks = Array.from(parent.children).some(child =>
-                child !== scope && !child.contains(clickedImg) && child.querySelector('img')
-            );
-            if (hasOtherBlocks && candidates.length > 0) break;
-            scope = parent;
-        }
-
-        const scopedList = Array.from(scope.querySelectorAll('img')).filter(img => {
-            if (img.id === 'lightboxImg' || img.id !== 'navidadBaseImg' && img.closest('#christmasInteractiveScene')) return false;
-            if (img.id === 'lightboxImg' || img.id === 'navidadBaseImg') return false;
-            if (!isElementVisible(img)) return false;
-            return true;
-        });
-
-        return scopedList.length > 0 ? scopedList : candidates;
+        return list.length > 0 ? list : [clickedImg];
     }
 
     function bindAllImages() {
-        const allImgs = Array.from(document.querySelectorAll('img')).filter(img => {
-            if (img.id === 'lightboxImg' || img.id === 'navidadBaseImg') return false;
-            if (img.closest('#christmasInteractiveScene')) return false;
-            return true;
-        });
+        const allImgs = Array.from(document.querySelectorAll('img')).filter(img => !isExcludedImage(img));
 
         allImgs.forEach(img => {
             if (img.dataset.lightboxBound === '1') return;
             img.dataset.lightboxBound = '1';
             img.addEventListener('click', (e) => {
+                if (isMapImage(img)) return;
                 e.preventDefault();
                 e.stopPropagation();
                 galleryImages = collectCityImages(img);
